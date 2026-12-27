@@ -1,0 +1,796 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dönme = Dalga (3D Karmaşık Sarmal)</title>
+    <!-- Tailwind CSS -->
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Google Fonts: Inter & JetBrains Mono -->
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600&display=swap" rel="stylesheet">
+    <!-- Three.js & OrbitControls (Non-module reliable CDN) -->
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+    <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+    <style>
+        body {
+            margin: 0;
+            overflow: hidden;
+            background-color: #07172b;
+            font-family: 'Inter', sans-serif;
+            color: #e2e8f0;
+            user-select: none;
+        }
+        .font-mono-tech {
+            font-family: 'JetBrains Mono', monospace;
+        }
+        #canvas-container {
+            position: fixed;
+            inset: 0;
+            width: 100vw;
+            height: 100vh;
+            background: radial-gradient(circle at 50% 45%, #0d2a4d 0%, #07172b 65%, #030b16 100%);
+        }
+        .glass-panel {
+            background: rgba(7, 23, 43, 0.8);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid rgba(56, 189, 248, 0.28);
+            box-shadow: 0 8px 32px rgba(0, 0, 0, 0.45), inset 0 0 20px rgba(0, 229, 255, 0.05);
+        }
+        input[type=range] {
+            -webkit-appearance: none;
+            appearance: none;
+            background: rgba(0, 229, 255, 0.22);
+            height: 6px;
+            border-radius: 999px;
+            outline: none;
+        }
+        input[type=range]::-webkit-slider-thumb {
+            -webkit-appearance: none;
+            appearance: none;
+            width: 16px;
+            height: 16px;
+            border-radius: 50%;
+            background: #00e5ff;
+            box-shadow: 0 0 12px rgba(0, 229, 255, 0.9);
+            cursor: pointer;
+            transition: transform 0.15s ease;
+        }
+        input[type=range]::-webkit-slider-thumb:hover {
+            transform: scale(1.2);
+        }
+        ::-webkit-scrollbar {
+            width: 4px;
+            height: 4px;
+        }
+        ::-webkit-scrollbar-thumb {
+            background: rgba(0, 229, 255, 0.35);
+            border-radius: 4px;
+        }
+    </style>
+</head>
+<body>
+
+    <!-- 3D Canvas Konteyneri -->
+    <div id="canvas-container"></div>
+
+    <!-- Üst Başlık ve Formül -->
+    <header class="fixed top-3 left-3 right-3 sm:right-auto z-10 pointer-events-none max-w-md">
+        <div class="glass-panel rounded-xl px-4 py-3 pointer-events-auto">
+            <div class="flex items-center justify-between gap-3">
+                <div>
+                    <h1 class="text-sm sm:text-base font-bold tracking-wide text-cyan-300 flex items-center gap-2">
+                        <span class="inline-block w-2.5 h-2.5 rounded-full bg-amber-300 shadow-[0_0_10px_#ffd54f]"></span>
+                        Dönme = Dalga <span class="text-slate-300 font-medium text-xs">(3D Karmaşık Sarmal)</span>
+                    </h1>
+                    <p class="text-[11px] sm:text-xs text-slate-300 mt-0.5 font-mono-tech">
+                        e<sup>i·2πft</sup> = <span class="text-cyan-300">cos(2πft)</span> + <span class="text-amber-300">i·sin(2πft)</span>
+                    </p>
+                </div>
+                <button id="toggle-panel-btn" class="sm:hidden bg-cyan-500/20 hover:bg-cyan-500/30 text-cyan-200 border border-cyan-400/30 rounded-lg px-2.5 py-1.5 text-xs font-medium transition">
+                    Kontroller
+                </button>
+            </div>
+        </div>
+    </header>
+
+    <!-- Alt Canlı Değer Paneli (Masaüstü) -->
+    <div class="fixed bottom-3 left-3 z-10 pointer-events-none hidden sm:flex items-center">
+        <div class="glass-panel rounded-xl px-4 py-2.5 flex items-center gap-4 text-xs font-mono-tech pointer-events-auto">
+            <div>
+                <span class="text-slate-400 block text-[10px]">Frekans (f)</span>
+                <span id="val-freq" class="text-cyan-300 font-semibold">50.0 Hz</span>
+            </div>
+            <div class="h-6 w-px bg-cyan-500/25"></div>
+            <div>
+                <span class="text-slate-400 block text-[10px]">Açısal Hız (ω = 2πf)</span>
+                <span id="val-omega" class="text-white font-semibold">314.2 rad/s</span>
+            </div>
+            <div class="h-6 w-px bg-cyan-500/25"></div>
+            <div>
+                <span class="text-slate-400 block text-[10px]">Periyot (T = 1/f)</span>
+                <span id="val-period" class="text-emerald-300 font-semibold">20.00 ms</span>
+            </div>
+            <div class="h-6 w-px bg-cyan-500/25"></div>
+            <div>
+                <span class="text-amber-300 block text-[10px]">Faz Açısı (θ)</span>
+                <span id="val-theta" class="text-amber-100 font-semibold">0°</span>
+            </div>
+            <div class="h-6 w-px bg-cyan-500/25"></div>
+            <div>
+                <span class="text-slate-400 block text-[10px]">Ekran (FPS)</span>
+                <span id="val-fps" class="text-sky-300 font-semibold">--</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Gerçek Zaman Aliasing Uyarı Rozeti -->
+    <div id="aliasing-warning" class="hidden fixed bottom-20 left-3 z-10 pointer-events-none max-w-xs sm:max-w-md">
+        <div class="bg-amber-500/20 backdrop-blur-md border border-amber-400/50 text-amber-200 rounded-xl px-3.5 py-2 text-[11px] sm:text-xs shadow-[0_0_20px_rgba(245,158,11,0.25)] flex items-center gap-2">
+            <svg class="w-4 h-4 shrink-0 text-amber-300" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 9v2m0 4h.01M10.29 3.86L1.82 18a2 2 0 001.71 3h16.94a2 2 0 001.71-3L13.71 3.86a2 2 0 00-3.42 0z"/>
+            </svg>
+            <span>60 FPS ekranda <strong>aliasing / vagon tekerleği etkisi</strong> oluşabilir (Nyquist sınırı).</span>
+        </div>
+    </div>
+
+    <!-- Sağ Kontrol Paneli -->
+    <aside id="control-panel" class="fixed bottom-3 left-3 right-3 sm:left-auto sm:top-3 sm:bottom-auto sm:w-80 z-10 glass-panel rounded-xl p-4 flex flex-col gap-3.5 max-h-[65vh] sm:max-h-[92vh] overflow-y-auto transition-all duration-300">
+        
+        <!-- Oynat / Duraklat & Sıfırla -->
+        <div class="flex gap-2">
+            <button id="btn-play" class="flex-1 bg-cyan-400 hover:bg-cyan-300 text-slate-950 font-semibold text-xs sm:text-sm py-2 px-3 rounded-lg shadow-[0_0_15px_rgba(0,229,255,0.45)] transition flex items-center justify-center gap-1.5">
+                <svg id="icon-pause" class="w-4 h-4" fill="currentColor" viewBox="0 0 24 24"><path d="M6 19h4V5H6v14zm8-14v14h4V5h-4z"/></svg>
+                <svg id="icon-play" class="w-4 h-4 hidden" fill="currentColor" viewBox="0 0 24 24"><path d="M8 5v14l11-7z"/></svg>
+                <span id="btn-play-text">Duraklat</span>
+            </button>
+            <button id="btn-reset" class="bg-slate-800/80 hover:bg-slate-700 text-slate-200 border border-slate-600/60 font-medium text-xs sm:text-sm py-2 px-3 rounded-lg transition">
+                Sıfırla
+            </button>
+        </div>
+
+        <!-- Zaman Modu Seçici: Yavaşlatılmış (Osiloskop) vs Gerçek Zaman (1:1) -->
+        <div>
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-1.5">Zaman Modu</span>
+            <div class="grid grid-cols-2 gap-1.5 p-1 bg-slate-950/60 border border-cyan-500/20 rounded-lg">
+                <button id="mode-slow" type="button" class="text-[11px] font-medium py-1.5 px-2 rounded-md transition bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 shadow-[0_0_10px_rgba(0,229,255,0.2)]">
+                    Yavaşlatılmış<br><span class="text-[10px] opacity-80">(Osiloskop)</span>
+                </button>
+                <button id="mode-real" type="button" class="text-[11px] font-medium py-1.5 px-2 rounded-md transition bg-transparent border border-transparent text-slate-300 hover:bg-slate-800/70">
+                    Gerçek Zaman<br><span class="text-[10px] opacity-80">(1:1)</span>
+                </button>
+            </div>
+        </div>
+
+        <!-- Frekans (Hz) Kontrolü -->
+        <div>
+            <div class="flex justify-between text-xs mb-1.5">
+                <span class="text-slate-300 font-medium">Frekans (f)</span>
+                <span id="freq-display" class="font-mono-tech text-cyan-300 font-semibold">50 Hz</span>
+            </div>
+            <input id="freq-slider" type="range" min="0.1" max="1000" step="0.1" value="50" class="w-full">
+            <div class="grid grid-cols-2 gap-1.5 mt-2">
+                <button data-freq="1" class="freq-preset-btn bg-slate-800/70 border border-slate-600/50 text-slate-200 hover:bg-cyan-500/25 hover:border-cyan-400/60 text-[11px] font-mono-tech py-1.5 rounded-md transition">1 Hz</button>
+                <button data-freq="50" class="freq-preset-btn bg-cyan-500/25 border border-cyan-400/60 text-cyan-100 hover:bg-cyan-500/35 text-[11px] font-mono-tech py-1.5 rounded-md transition">50 Hz (TR/AB)</button>
+                <button data-freq="60" class="freq-preset-btn bg-slate-800/70 border border-slate-600/50 text-slate-200 hover:bg-cyan-500/25 hover:border-cyan-400/60 text-[11px] font-mono-tech py-1.5 rounded-md transition">60 Hz (ABD)</button>
+                <button data-freq="1000" class="freq-preset-btn bg-slate-800/70 border border-slate-600/50 text-slate-200 hover:bg-cyan-500/25 hover:border-cyan-400/60 text-[11px] font-mono-tech py-1.5 rounded-md transition">1000 Hz</button>
+            </div>
+        </div>
+
+        <!-- Mobil Canlı Değerler -->
+        <div class="sm:hidden grid grid-cols-2 gap-2 text-[11px] font-mono-tech bg-slate-900/60 p-2.5 rounded-lg border border-cyan-500/20">
+            <div><span class="text-slate-400 block text-[9px]">ω = 2πf</span><span id="val-omega-m" class="text-white font-semibold">314.2 rad/s</span></div>
+            <div><span class="text-slate-400 block text-[9px]">Periyot (T)</span><span id="val-period-m" class="text-emerald-300 font-semibold">20.00 ms</span></div>
+            <div><span class="text-slate-400 block text-[9px]">Frekans (f)</span><span id="val-freq-m" class="text-cyan-300 font-semibold">50.0 Hz</span></div>
+            <div><span class="text-amber-300 block text-[9px]">Faz Açısı (θ)</span><span id="val-theta-m" class="text-amber-100 font-semibold">0°</span></div>
+            <div class="col-span-2 flex justify-between items-center border-t border-cyan-500/15 pt-1.5">
+                <span class="text-slate-400 text-[9px]">Ekran (FPS)</span>
+                <span id="val-fps-m" class="text-sky-300 font-semibold">--</span>
+            </div>
+        </div>
+
+        <!-- Kamera Açıları -->
+        <div class="pt-2 border-t border-cyan-500/20">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-2">Kamera Açıları</span>
+            <div class="grid grid-cols-2 gap-1.5 text-[11px]">
+                <button id="cam-iso" class="bg-slate-800/75 hover:bg-cyan-500/25 border border-slate-600/50 hover:border-cyan-400/60 text-slate-200 py-1.5 px-2 rounded-md transition">3D İzometrik</button>
+                <button id="cam-front" class="bg-slate-800/75 hover:bg-cyan-500/25 border border-slate-600/50 hover:border-cyan-400/60 text-slate-200 py-1.5 px-2 rounded-md transition">Önden (XY Dönme)</button>
+                <button id="cam-side" class="bg-slate-800/75 hover:bg-amber-500/20 border border-slate-600/50 hover:border-amber-400/60 text-slate-200 py-1.5 px-2 rounded-md transition">Yandan (Sanal / Sinüs)</button>
+                <button id="cam-top" class="bg-slate-800/75 hover:bg-cyan-500/25 border border-slate-600/50 hover:border-cyan-400/60 text-slate-200 py-1.5 px-2 rounded-md transition">Üstten (Reel / Kosinüs)</button>
+            </div>
+        </div>
+
+        <!-- Görünürlük Katmanları -->
+        <div class="pt-2 border-t border-cyan-500/20">
+            <span class="text-[11px] uppercase tracking-wider text-slate-400 font-semibold block mb-2">Görünürlük</span>
+            <div class="space-y-1.5 text-xs">
+                <label class="flex items-center gap-2 cursor-pointer hover:text-white transition">
+                    <input type="checkbox" id="chk-helix" checked class="accent-amber-300 w-3.5 h-3.5 rounded">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-300 inline-block shadow-[0_0_6px_#ffd54f]"></span>
+                    <span>3D Sarmal (Helix)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer hover:text-white transition">
+                    <input type="checkbox" id="chk-im" checked class="accent-amber-400 w-3.5 h-3.5 rounded">
+                    <span class="w-2.5 h-2.5 rounded-full bg-amber-400 inline-block"></span>
+                    <span>Yandan Dalga (Sanal / i·sin)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer hover:text-white transition">
+                    <input type="checkbox" id="chk-re" checked class="accent-cyan-400 w-3.5 h-3.5 rounded">
+                    <span class="w-2.5 h-2.5 rounded-full bg-cyan-400 inline-block"></span>
+                    <span>Üstten Dalga (Reel / cos)</span>
+                </label>
+                <label class="flex items-center gap-2 cursor-pointer hover:text-white transition">
+                    <input type="checkbox" id="chk-guides" checked class="accent-slate-300 w-3.5 h-3.5 rounded">
+                    <span class="w-2.5 h-0.5 bg-cyan-200 inline-block"></span>
+                    <span>Kılavuz Çizgileri</span>
+                </label>
+            </div>
+        </div>
+
+        <!-- İpucu -->
+        <div class="text-[10px] text-slate-400 bg-slate-900/50 rounded-lg px-2.5 py-2 border border-slate-700/40 leading-relaxed">
+            <strong class="text-cyan-300">İpucu:</strong> Sol tık ile döndür, tekerlek ile yakınlaştır/uzaklaştır, sağ tık (veya iki parmak) ile kaydır (pan). Yüksek frekanslarda dalganın akıcı izlenmesi için stroboskop zaman ölçeklemesi uygulanır.
+        </div>
+    </aside>
+
+    <script>
+        (function () {
+            'use strict';
+
+            // ============================================================
+            // 1. SAHNE, KAMERA, RENDERER & ORBITCONTROLS
+            // ============================================================
+            const container = document.getElementById('canvas-container');
+            const scene = new THREE.Scene();
+            scene.fog = new THREE.FogExp2(0x07172b, 0.02);
+
+            const camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.1, 100);
+            camera.position.set(11.5, 5.8, 12.5);
+
+            const renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            container.appendChild(renderer.domElement);
+
+            const controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.target.set(0, 0, -4.8);
+            controls.maxDistance = 42;
+            controls.minDistance = 2.8;
+            controls.update();
+
+            // ============================================================
+            // 2. SABİTLER & DURUM
+            // ============================================================
+            const RADIUS = 2.1;
+            const Z_LENGTH = 11.5;
+            const WALL_OFFSET = 3.2;
+            const SAMPLES = 280;
+
+            let isPlaying = true;
+            let isRealTime = false; // false: Yavaşlatılmış (Osiloskop), true: Gerçek Zaman (1:1)
+            let simTime = 0;
+            let frequency = 50; // Varsayılan: 50 Hz (TR/AB şebekesi)
+            let omega = 2 * Math.PI * frequency;
+            const clock = new THREE.Clock();
+
+            // FPS sayacı değişkenleri
+            let fpsFrames = 0;
+            let fpsLastTime = performance.now();
+            let currentFps = 60;
+
+            let camLerpActive = false;
+            const targetCamPos = new THREE.Vector3();
+            const targetLookAt = new THREE.Vector3();
+
+            // ============================================================
+            // 3. YARDIMCI ETİKET (SPRITE)
+            // ============================================================
+            function createLabel(text, color, fontSize) {
+                const canvas = document.createElement('canvas');
+                const ctx = canvas.getContext('2d');
+                canvas.width = 512;
+                canvas.height = 128;
+                ctx.font = '700 ' + (fontSize || 42) + 'px "JetBrains Mono", monospace';
+                ctx.textAlign = 'center';
+                ctx.textBaseline = 'middle';
+                ctx.shadowColor = color;
+                ctx.shadowBlur = 12;
+                ctx.fillStyle = color;
+                ctx.fillText(text, 256, 64);
+
+                const texture = new THREE.CanvasTexture(canvas);
+                const material = new THREE.SpriteMaterial({ map: texture, transparent: true, depthTest: false });
+                const sprite = new THREE.Sprite(material);
+                sprite.scale.set(3.2, 0.8, 1);
+                return sprite;
+            }
+
+            // ============================================================
+            // 4. BLUEPRINT IZGARALARI & EKSENLER
+            // ============================================================
+            // XY düzlemi hafif blueprint ızgarası
+            const xyGrid = new THREE.GridHelper(10, 20, 0x1a4b84, 0x0f2d52);
+            xyGrid.rotation.x = Math.PI / 2;
+            xyGrid.position.set(0, 0, -0.05);
+            xyGrid.material.transparent = true;
+            xyGrid.material.opacity = 0.35;
+            scene.add(xyGrid);
+
+            // Alt taban (XZ - Reel / cos)
+            const floorGrid = new THREE.GridHelper(Z_LENGTH, 12, 0x1e5c8a, 0x0d2b4d);
+            floorGrid.scale.set((WALL_OFFSET * 2) / Z_LENGTH, 1, 1);
+            floorGrid.position.set(0, -WALL_OFFSET, -Z_LENGTH / 2);
+            scene.add(floorGrid);
+
+            // Yan duvar (YZ - Sanal / i·sin)
+            const sideGrid = new THREE.GridHelper(Z_LENGTH, 12, 0x4d4a25, 0x142a46);
+            sideGrid.scale.set((WALL_OFFSET * 2) / Z_LENGTH, 1, 1);
+            sideGrid.rotation.z = Math.PI / 2;
+            sideGrid.position.set(-WALL_OFFSET, 0, -Z_LENGTH / 2);
+            scene.add(sideGrid);
+
+            function createAxisLine(start, end, color, opacity) {
+                const geom = new THREE.BufferGeometry().setFromPoints([start, end]);
+                const mat = new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: opacity });
+                return new THREE.Line(geom, mat);
+            }
+
+            scene.add(createAxisLine(new THREE.Vector3(-WALL_OFFSET, 0, 0), new THREE.Vector3(WALL_OFFSET, 0, 0), 0x00e5ff, 0.55));
+            scene.add(createAxisLine(new THREE.Vector3(0, -WALL_OFFSET, 0), new THREE.Vector3(0, WALL_OFFSET, 0), 0xffd54f, 0.55));
+            scene.add(createAxisLine(new THREE.Vector3(0, 0, 0.6), new THREE.Vector3(0, 0, -Z_LENGTH - 0.6), 0x94a3b8, 0.6));
+
+            const lblRe = createLabel('+1 (Re)', '#00e5ff', 42);
+            lblRe.position.set(WALL_OFFSET + 0.65, 0.25, 0);
+            scene.add(lblRe);
+
+            const lblIm = createLabel('+i (Im)', '#ffd54f', 42);
+            lblIm.position.set(0, WALL_OFFSET + 0.45, 0);
+            scene.add(lblIm);
+
+            const lblTime = createLabel('Zaman (t) →', '#cbd5e1', 40);
+            lblTime.position.set(0.3, 0.4, -Z_LENGTH - 1.1);
+            scene.add(lblTime);
+
+            // ============================================================
+            // 5. BİSİKLET TEKERLEĞİ (XY DÜZLEMİ)
+            // ============================================================
+            const wheelGroup = new THREE.Group();
+
+            // Dış jant
+            const outerRim = new THREE.Mesh(
+                new THREE.TorusGeometry(RADIUS, 0.038, 16, 80),
+                new THREE.MeshBasicMaterial({ color: 0xb0d9ff, transparent: true, opacity: 0.72 })
+            );
+            wheelGroup.add(outerRim);
+
+            // İç jant
+            const innerRim = new THREE.Mesh(
+                new THREE.TorusGeometry(RADIUS - 0.14, 0.02, 12, 80),
+                new THREE.MeshBasicMaterial({ color: 0x7ab8f5, transparent: true, opacity: 0.55 })
+            );
+            wheelGroup.add(innerRim);
+
+            // Göbek
+            const hub = new THREE.Mesh(
+                new THREE.SphereGeometry(0.11, 20, 20),
+                new THREE.MeshBasicMaterial({ color: 0x00e5ff })
+            );
+            wheelGroup.add(hub);
+
+            // 16 adet tel
+            const spokeMat = new THREE.LineBasicMaterial({ color: 0x99ccff, transparent: true, opacity: 0.3 });
+            for (let s = 0; s < 16; s++) {
+                const angle = (s / 16) * Math.PI * 2;
+                const pts = [
+                    new THREE.Vector3(0, 0, 0),
+                    new THREE.Vector3(Math.cos(angle) * (RADIUS - 0.14), Math.sin(angle) * (RADIUS - 0.14), 0)
+                ];
+                wheelGroup.add(new THREE.Line(new THREE.BufferGeometry().setFromPoints(pts), spokeMat));
+            }
+            scene.add(wheelGroup);
+
+            // ============================================================
+            // 6. PARLAYAN TURKUAZ DÖNEN OK & ALTIN SARI UÇ KÜRE
+            // ============================================================
+            const arrowGroup = new THREE.Group();
+
+            const shaftGeom = new THREE.CylinderGeometry(0.045, 0.045, RADIUS - 0.35, 16);
+            shaftGeom.translate(0, (RADIUS - 0.35) / 2, 0);
+            shaftGeom.rotateZ(-Math.PI / 2);
+            arrowGroup.add(new THREE.Mesh(shaftGeom, new THREE.MeshBasicMaterial({ color: 0x00e5ff })));
+
+            const shaftGlowGeom = new THREE.CylinderGeometry(0.11, 0.11, RADIUS - 0.35, 16);
+            shaftGlowGeom.translate(0, (RADIUS - 0.35) / 2, 0);
+            shaftGlowGeom.rotateZ(-Math.PI / 2);
+            arrowGroup.add(new THREE.Mesh(shaftGlowGeom, new THREE.MeshBasicMaterial({
+                color: 0x00e5ff,
+                transparent: true,
+                opacity: 0.22,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            })));
+
+            const headGeom = new THREE.ConeGeometry(0.14, 0.38, 16);
+            headGeom.rotateZ(-Math.PI / 2);
+            headGeom.translate(RADIUS - 0.22, 0, 0);
+            arrowGroup.add(new THREE.Mesh(headGeom, new THREE.MeshBasicMaterial({ color: 0x67e8f9 })));
+
+            scene.add(arrowGroup);
+
+            // Uç küre (altın sarısı)
+            const tipGroup = new THREE.Group();
+            tipGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.13, 24, 24), new THREE.MeshBasicMaterial({ color: 0xfff59d })));
+            tipGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.28, 24, 24), new THREE.MeshBasicMaterial({
+                color: 0xffd54f,
+                transparent: true,
+                opacity: 0.4,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            })));
+            scene.add(tipGroup);
+
+            // İzdüşüm duvarı noktaları
+            const dotImGroup = new THREE.Group();
+            dotImGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), new THREE.MeshBasicMaterial({ color: 0xfff59d })));
+            dotImGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), new THREE.MeshBasicMaterial({
+                color: 0xffd54f, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false
+            })));
+            scene.add(dotImGroup);
+
+            const dotReGroup = new THREE.Group();
+            dotReGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.11, 20, 20), new THREE.MeshBasicMaterial({ color: 0x67e8f9 })));
+            dotReGroup.add(new THREE.Mesh(new THREE.SphereGeometry(0.22, 20, 20), new THREE.MeshBasicMaterial({
+                color: 0x00e5ff, transparent: true, opacity: 0.35, blending: THREE.AdditiveBlending, depthWrite: false
+            })));
+            scene.add(dotReGroup);
+
+            // ============================================================
+            // 7. 3D SARMAL, YANDAN (SANAL) & ÜSTTEN (REEL) DALGALAR
+            // ============================================================
+            function createWaveLine(color) {
+                const positions = new Float32Array(SAMPLES * 3);
+                const geom = new THREE.BufferGeometry();
+                geom.setAttribute('position', new THREE.BufferAttribute(positions, 3));
+                const line = new THREE.Line(geom, new THREE.LineBasicMaterial({ color: color, transparent: true, opacity: 0.98 }));
+                line.userData = { geom: geom, positions: positions };
+                return line;
+            }
+
+            const helixLine = createWaveLine(0xffd54f);
+            const imWaveLine = createWaveLine(0xffd54f);
+            const reWaveLine = createWaveLine(0x00e5ff);
+            scene.add(helixLine, imWaveLine, reWaveLine);
+
+            // 3D Sarmal parlama tüpü
+            let helixTubeMesh = null;
+            const helixTubeMat = new THREE.MeshBasicMaterial({
+                color: 0xffd54f,
+                transparent: true,
+                opacity: 0.42,
+                blending: THREE.AdditiveBlending,
+                depthWrite: false
+            });
+
+            // Kesikli kılavuz çizgileri
+            const guideGroup = new THREE.Group();
+            const guideImGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+            const guideImLine = new THREE.Line(guideImGeom, new THREE.LineDashedMaterial({
+                color: 0xffe082, dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.78
+            }));
+            guideGroup.add(guideImLine);
+
+            const guideReGeom = new THREE.BufferGeometry().setFromPoints([new THREE.Vector3(), new THREE.Vector3()]);
+            const guideReLine = new THREE.Line(guideReGeom, new THREE.LineDashedMaterial({
+                color: 0x4dd0e1, dashSize: 0.16, gapSize: 0.12, transparent: true, opacity: 0.75
+            }));
+            guideGroup.add(guideReLine);
+            scene.add(guideGroup);
+
+            // ============================================================
+            // 8. KULLANICI ARAYÜZÜ BAĞLANTILARI
+            // ============================================================
+            const btnPlay = document.getElementById('btn-play');
+            const btnPlayText = document.getElementById('btn-play-text');
+            const iconPlay = document.getElementById('icon-play');
+            const iconPause = document.getElementById('icon-pause');
+            const btnReset = document.getElementById('btn-reset');
+            const freqSlider = document.getElementById('freq-slider');
+            const freqDisplay = document.getElementById('freq-display');
+            const freqPresetBtns = document.querySelectorAll('.freq-preset-btn');
+
+            const valFreq = document.getElementById('val-freq');
+            const valOmega = document.getElementById('val-omega');
+            const valPeriod = document.getElementById('val-period');
+            const valTheta = document.getElementById('val-theta');
+            const valFps = document.getElementById('val-fps');
+
+            const valFreqM = document.getElementById('val-freq-m');
+            const valOmegaM = document.getElementById('val-omega-m');
+            const valPeriodM = document.getElementById('val-period-m');
+            const valThetaM = document.getElementById('val-theta-m');
+            const valFpsM = document.getElementById('val-fps-m');
+
+            const btnModeSlow = document.getElementById('mode-slow');
+            const btnModeReal = document.getElementById('mode-real');
+            const aliasingWarning = document.getElementById('aliasing-warning');
+
+            const chkHelix = document.getElementById('chk-helix');
+            const chkIm = document.getElementById('chk-im');
+            const chkRe = document.getElementById('chk-re');
+            const chkGuides = document.getElementById('chk-guides');
+
+            function updateReadouts(currentAngle) {
+                const periodMs = 1000 / frequency;
+                const radMod = ((currentAngle % (Math.PI * 2)) + Math.PI * 2) % (Math.PI * 2);
+                const deg = (radMod * 180) / Math.PI;
+
+                const fStr = frequency >= 10 ? frequency.toFixed(1) + ' Hz' : frequency.toFixed(2) + ' Hz';
+                const wStr = omega.toFixed(1) + ' rad/s';
+                const tStr = periodMs >= 10 ? periodMs.toFixed(2) + ' ms' : periodMs.toFixed(3) + ' ms';
+                const dStr = deg.toFixed(0) + '°';
+
+                if (valFreq) valFreq.textContent = fStr;
+                if (valOmega) valOmega.textContent = wStr;
+                if (valPeriod) valPeriod.textContent = tStr;
+                if (valTheta) valTheta.textContent = dStr;
+
+                if (valFreqM) valFreqM.textContent = fStr;
+                if (valOmegaM) valOmegaM.textContent = wStr;
+                if (valPeriodM) valPeriodM.textContent = tStr;
+                if (valThetaM) valThetaM.textContent = dStr;
+            }
+
+            function setFrequency(val) {
+                frequency = Math.max(0.1, Math.min(1000, parseFloat(val)));
+                omega = 2 * Math.PI * frequency;
+                freqSlider.value = frequency;
+                freqDisplay.textContent = frequency >= 10 ? frequency.toFixed(0) + ' Hz' : frequency.toFixed(1) + ' Hz';
+
+                freqPresetBtns.forEach(function (btn) {
+                    const isActive = Math.abs(parseFloat(btn.dataset.freq) - frequency) < 0.05;
+                    btn.classList.toggle('bg-cyan-500/25', isActive);
+                    btn.classList.toggle('border-cyan-400/60', isActive);
+                    btn.classList.toggle('text-cyan-100', isActive);
+                    btn.classList.toggle('bg-slate-800/70', !isActive);
+                    btn.classList.toggle('border-slate-600/50', !isActive);
+                    btn.classList.toggle('text-slate-200', !isActive);
+                });
+
+                updateReadouts(omega * simTime);
+                updateAliasingWarning();
+            }
+
+            function updateAliasingWarning() {
+                const showWarning = isRealTime && frequency >= 20;
+                aliasingWarning.classList.toggle('hidden', !showWarning);
+            }
+
+            function setTimeMode(realTime) {
+                isRealTime = realTime;
+
+                btnModeSlow.classList.toggle('bg-cyan-500/25', !isRealTime);
+                btnModeSlow.classList.toggle('border-cyan-400/60', !isRealTime);
+                btnModeSlow.classList.toggle('text-cyan-100', !isRealTime);
+                btnModeSlow.classList.toggle('shadow-[0_0_10px_rgba(0,229,255,0.2)]', !isRealTime);
+                btnModeSlow.classList.toggle('bg-transparent', isRealTime);
+                btnModeSlow.classList.toggle('border-transparent', isRealTime);
+                btnModeSlow.classList.toggle('text-slate-300', isRealTime);
+
+                btnModeReal.classList.toggle('bg-amber-500/25', isRealTime);
+                btnModeReal.classList.toggle('border-amber-400/60', isRealTime);
+                btnModeReal.classList.toggle('text-amber-100', isRealTime);
+                btnModeReal.classList.toggle('shadow-[0_0_10px_rgba(245,158,11,0.25)]', isRealTime);
+                btnModeReal.classList.toggle('bg-transparent', !isRealTime);
+                btnModeReal.classList.toggle('border-transparent', !isRealTime);
+                btnModeReal.classList.toggle('text-slate-300', !isRealTime);
+
+                updateAliasingWarning();
+            }
+
+            btnModeSlow.addEventListener('click', function () {
+                setTimeMode(false);
+            });
+            btnModeReal.addEventListener('click', function () {
+                setTimeMode(true);
+            });
+
+            function setCameraPreset(pos, lookAt) {
+                targetCamPos.set(pos.x, pos.y, pos.z);
+                targetLookAt.set(lookAt.x, lookAt.y, lookAt.z);
+                camLerpActive = true;
+            }
+
+            document.getElementById('cam-iso').addEventListener('click', function () {
+                setCameraPreset({ x: 11.5, y: 5.8, z: 12.5 }, { x: 0, y: 0, z: -4.8 });
+            });
+            document.getElementById('cam-front').addEventListener('click', function () {
+                setCameraPreset({ x: 0, y: 0, z: 8.8 }, { x: 0, y: 0, z: 0 });
+            });
+            document.getElementById('cam-side').addEventListener('click', function () {
+                setCameraPreset({ x: 14.5, y: 0, z: -5.4 }, { x: -WALL_OFFSET, y: 0, z: -5.4 });
+            });
+            document.getElementById('cam-top').addEventListener('click', function () {
+                setCameraPreset({ x: 0, y: 14.5, z: -5.4 }, { x: 0, y: -WALL_OFFSET, z: -5.4 });
+            });
+
+            btnPlay.addEventListener('click', function () {
+                isPlaying = !isPlaying;
+                btnPlayText.textContent = isPlaying ? 'Duraklat' : 'Oynat';
+                iconPlay.classList.toggle('hidden', isPlaying);
+                iconPause.classList.toggle('hidden', !isPlaying);
+            });
+
+            btnReset.addEventListener('click', function () {
+                simTime = 0;
+                updateWaveGeometry();
+            });
+
+            freqSlider.addEventListener('input', function (e) {
+                setFrequency(e.target.value);
+            });
+
+            freqPresetBtns.forEach(function (btn) {
+                btn.addEventListener('click', function () {
+                    setFrequency(btn.dataset.freq);
+                });
+            });
+
+            chkHelix.addEventListener('change', function (e) {
+                helixLine.visible = e.target.checked;
+                if (helixTubeMesh) helixTubeMesh.visible = e.target.checked;
+            });
+            chkIm.addEventListener('change', function (e) {
+                imWaveLine.visible = e.target.checked;
+                dotImGroup.visible = e.target.checked;
+            });
+            chkRe.addEventListener('change', function (e) {
+                reWaveLine.visible = e.target.checked;
+                dotReGroup.visible = e.target.checked;
+            });
+            chkGuides.addEventListener('change', function (e) {
+                guideGroup.visible = e.target.checked;
+            });
+
+            controls.addEventListener('start', function () {
+                camLerpActive = false;
+            });
+
+            const togglePanelBtn = document.getElementById('toggle-panel-btn');
+            const controlPanel = document.getElementById('control-panel');
+            if (togglePanelBtn) {
+                togglePanelBtn.addEventListener('click', function () {
+                    controlPanel.classList.toggle('hidden');
+                });
+            }
+
+            window.addEventListener('resize', function () {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+
+            // ============================================================
+            // 9. GEOMETRİ GÜNCELLEME & ANİMASYON DÖNGÜSÜ
+            // ============================================================
+            function updateWaveGeometry() {
+                const currentAngle = omega * simTime;
+                const x = Math.cos(currentAngle) * RADIUS;
+                const y = Math.sin(currentAngle) * RADIUS;
+
+                wheelGroup.rotation.z = currentAngle;
+                arrowGroup.rotation.z = currentAngle;
+                tipGroup.position.set(x, y, 0);
+
+                dotImGroup.position.set(-WALL_OFFSET, y, 0);
+                dotReGroup.position.set(x, -WALL_OFFSET, 0);
+
+                // Kılavuz çizgileri
+                const gImArr = guideImLine.geometry.attributes.position.array;
+                gImArr[0] = x; gImArr[1] = y; gImArr[2] = 0;
+                gImArr[3] = -WALL_OFFSET; gImArr[4] = y; gImArr[5] = 0;
+                guideImLine.geometry.attributes.position.needsUpdate = true;
+                guideImLine.computeLineDistances();
+
+                const gReArr = guideReLine.geometry.attributes.position.array;
+                gReArr[0] = x; gReArr[1] = y; gReArr[2] = 0;
+                gReArr[3] = x; gReArr[4] = -WALL_OFFSET; gReArr[5] = 0;
+                guideReLine.geometry.attributes.position.needsUpdate = true;
+                guideReLine.computeLineDistances();
+
+                // Sarmal ve izdüşüm dalgaları
+                const hPos = helixLine.userData.positions;
+                const iPos = imWaveLine.userData.positions;
+                const rPos = reWaveLine.userData.positions;
+                const freqSpatial = 1.15;
+
+                const tubePoints = [];
+                for (let k = 0; k < SAMPLES; k++) {
+                    const frac = k / (SAMPLES - 1);
+                    const z = -frac * Z_LENGTH;
+                    const phase = currentAngle - frac * Z_LENGTH * freqSpatial;
+                    const px = Math.cos(phase) * RADIUS;
+                    const py = Math.sin(phase) * RADIUS;
+
+                    const idx = k * 3;
+                    hPos[idx] = px;           hPos[idx + 1] = py;           hPos[idx + 2] = z;
+                    iPos[idx] = -WALL_OFFSET; iPos[idx + 1] = py;           iPos[idx + 2] = z;
+                    rPos[idx] = px;           rPos[idx + 1] = -WALL_OFFSET; rPos[idx + 2] = z;
+
+                    if (k % 4 === 0) {
+                        tubePoints.push(new THREE.Vector3(px, py, z));
+                    }
+                }
+
+                helixLine.userData.geom.attributes.position.needsUpdate = true;
+                imWaveLine.userData.geom.attributes.position.needsUpdate = true;
+                reWaveLine.userData.geom.attributes.position.needsUpdate = true;
+
+                // 3D Sarmal parlama tüpünü güncelle
+                if (helixTubeMesh) {
+                    helixTubeMesh.geometry.dispose();
+                    scene.remove(helixTubeMesh);
+                }
+                const curve = new THREE.CatmullRomCurve3(tubePoints);
+                const tubeGeom = new THREE.TubeGeometry(curve, 100, 0.055, 6, false);
+                helixTubeMesh = new THREE.Mesh(tubeGeom, helixTubeMat);
+                helixTubeMesh.visible = chkHelix.checked;
+                scene.add(helixTubeMesh);
+
+                updateReadouts(currentAngle);
+            }
+
+            function animate() {
+                requestAnimationFrame(animate);
+                const delta = Math.min(clock.getDelta(), 0.05);
+
+                // FPS sayacını güncelle
+                fpsFrames++;
+                const now = performance.now();
+                if (now - fpsLastTime >= 400) {
+                    currentFps = Math.round((fpsFrames * 1000) / (now - fpsLastTime));
+                    fpsFrames = 0;
+                    fpsLastTime = now;
+                    const fpsStr = currentFps + ' FPS';
+                    if (valFps) valFps.textContent = fpsStr;
+                    if (valFpsM) valFpsM.textContent = fpsStr;
+                }
+
+                if (isPlaying) {
+                    if (isRealTime) {
+                        // Gerçek zaman (1:1): açı doğrudan 2 * Math.PI * f * dt kadar ilerler
+                        simTime += delta;
+                    } else {
+                        // Yavaşlatılmış (Osiloskop): yüksek frekansları akıcı ve okunabilir hızda gösterir
+                        const visualHz = 0.35 + Math.log10(1 + frequency * 2) * 0.55;
+                        const timeScale = visualHz / frequency;
+                        simTime += delta * timeScale;
+                    }
+                }
+
+                updateWaveGeometry();
+
+                if (camLerpActive) {
+                    camera.position.lerp(targetCamPos, 0.08);
+                    controls.target.lerp(targetLookAt, 0.08);
+                    if (camera.position.distanceTo(targetCamPos) < 0.05) {
+                        camLerpActive = false;
+                    }
+                }
+
+                controls.update();
+                renderer.render(scene, camera);
+            }
+
+            window.onload = function () {
+                setTimeMode(false);
+                setFrequency(50);
+                updateWaveGeometry();
+                animate();
+            };
+        })();
+    </script>
+</body>
+</html>
